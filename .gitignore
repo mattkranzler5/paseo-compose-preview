@@ -1,0 +1,4 @@
+node_modules/
+*.log
+# Local working notes (machine paths, test project details)
+NOTES.md

@@ -1,0 +1,9 @@
+{
+  "id": "paseo-compose-preview",
+  "name": "Compose Preview",
+  "description": "Renders the Jetpack Compose @Preview functions of the open Kotlin file in a Paseo panel",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.20.2"
+  }
+}
