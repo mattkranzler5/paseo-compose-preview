@@ -15,7 +15,7 @@ A [Paseo](https://paseo.sh) plugin that renders the Jetpack Compose `@Preview` f
 
 ## Requirements
 
-- Paseo 0.20.2 or later, with plugins turned on in **Settings → Plugins → Enable plugins**.
+- Paseo 0.20.1 or later, with plugins turned on in **Settings → Plugins → Enable plugins**.
 - The Android CLI (`android`) on the machine that runs the Paseo daemon. Install it with Google's script for your platform, then run `android update` now and then to stay current:
 
   ```sh
