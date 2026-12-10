@@ -363,14 +363,7 @@ class Session {
     const facts = fileFacts(this.filePath, text);
     const cacheKey = `${module.root}\0${module.path}`;
     const cached = targetCache.get(cacheKey);
-    const candidates = cached ? [cached] : await candidateTargets(module);
-    if (!candidates.length) {
-      throw new PreviewBuildError(
-        "No Android application module was found to render this file. Previews render through an app module that depends on this module.",
-        [],
-        "",
-      );
-    }
+    const candidates = cached ? [cached] : await candidateTargets(cli, module);
     let firstError: unknown = null;
     for (const target of candidates) {
       try {

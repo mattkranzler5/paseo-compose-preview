@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
+import { runCli } from "./cli";
 
 const SETTINGS_FILES = ["settings.gradle.kts", "settings.gradle"];
 const BUILD_FILES = ["build.gradle.kts", "build.gradle"];
@@ -110,6 +111,61 @@ export async function applicationModules(root: string, near: string): Promise<st
   return found.sort((a, b) => shared(b) - shared(a) || a.localeCompare(b));
 }
 
+export interface DescribedApp {
+  /** The Gradle path of an application module, e.g. ":instacart". */
+  path: string;
+  /** Its build variants, e.g. ["developerDrawerDebug"]. */
+  variants: string[];
+}
+
+/**
+ * Application modules and their variants, from the CLI's `describe`, which reads the Gradle model
+ * instead of the build files. Convention plugins apply `com.android.application` from code that no
+ * build file names, so `moduleKind` can't see those modules at all.
+ *
+ * `describe` configures the build, so one run is kept per project; a failed run is retried.
+ */
+const described = new Map<string, Promise<DescribedApp[] | null>>();
+
+function describeApps(cli: string, root: string): Promise<DescribedApp[] | null> {
+  let pending = described.get(root);
+  if (!pending) {
+    pending = runDescribe(cli, root);
+    described.set(root, pending);
+    void pending.then((apps) => {
+      if (!apps) described.delete(root);
+    });
+  }
+  return pending;
+}
+
+async function runDescribe(cli: string, root: string): Promise<DescribedApp[] | null> {
+  try {
+    const result = await runCli(cli, ["describe", "--project_dir", root], { cwd: root });
+    return result.code === 0 ? parseDescribe(result.stdout) : null;
+  } catch {
+    // A CLI without `describe`, or one that can't start: the build files are the only evidence.
+    return null;
+  }
+}
+
+/** The `Task: :app` groups of `describe`, each with the `Variant:` lines below it. */
+export function parseDescribe(stdout: string): DescribedApp[] {
+  const apps: DescribedApp[] = [];
+  let current: DescribedApp | null = null;
+  for (const line of stdout.split(/\r?\n/)) {
+    const task = /^\s*Task:\s*(:.*?)\s*$/.exec(line);
+    if (task) {
+      current = { path: task[1]!, variants: [] };
+      apps.push(current);
+      continue;
+    }
+    const variant = /^\s+Variant:\s*(\S+)\s*$/.exec(line);
+    if (variant && current) current.variants.push(variant[1]!);
+  }
+  return apps.filter((app) => app.variants.length > 0);
+}
+
 export interface Target {
   /** The `<reference>` given to the CLI. */
   ref: string;
@@ -120,14 +176,26 @@ export interface Target {
 /**
  * Where to look for a module's previews, best first: the module itself when it is a plain Android
  * module, then each application module with `--all`, which reaches dependencies such as KMP
- * libraries that can't be targets themselves.
+ * libraries that can't be targets themselves, then the module itself anyway, for Android modules
+ * whose build files only apply convention plugins.
  */
-export async function candidateTargets(module: GradleModule): Promise<Target[]> {
+export async function candidateTargets(cli: string, module: GradleModule): Promise<Target[]> {
   const targets: Target[] = [];
   const kind = await moduleKind(module.dir);
   if (kind !== "other") targets.push({ ref: module.path, all: false });
-  for (const app of await applicationModules(module.root, module.dir)) {
+  for (const app of await appsFor(cli, module)) {
     if (app !== module.path) targets.push({ ref: app, all: true });
   }
+  // Last, not first: for these modules an app with `--all` usually answers, and probing costs a build.
+  if (kind === "other") targets.push({ ref: module.path, all: false });
   return targets;
+}
+
+/** The project's application modules that the CLI can list previews through. */
+async function appsFor(cli: string, module: GradleModule): Promise<string[]> {
+  const applications = await applicationModules(module.root, module.dir);
+  if (applications.length) return applications;
+  const apps = await describeApps(cli, module.root);
+  // The CLI always builds `debug`, so an app that lacks that variant can't list previews.
+  return (apps ?? []).filter((app) => app.variants.includes("debug")).map((app) => app.path);
 }
