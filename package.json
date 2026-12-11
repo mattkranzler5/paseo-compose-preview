@@ -1,7 +1,7 @@
 {
   "name": "paseo-compose-preview",
   "private": true,
-  "version": "0.9.1",
+  "version": "0.9.2",
   "files": [
     "paseo-plugin.json",
     "assets/",
