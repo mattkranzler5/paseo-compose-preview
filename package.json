@@ -4,6 +4,7 @@
   "version": "0.9.1",
   "files": [
     "paseo-plugin.json",
+    "assets/",
     "OVERVIEW.md",
     "OVERVIEW.*.md",
     "index.client.ts",
