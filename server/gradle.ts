@@ -61,12 +61,26 @@ export type ModuleKind = "application" | "library" | "other";
 export async function moduleKind(moduleDir: string): Promise<ModuleKind> {
   const text = await readBuildFile(moduleDir);
   if (!text) return "other";
-  const plugins = text.replace(/\/\/.*$/gm, "");
+  const plugins = appliedPlugins(text);
   if (/com\.android\.application|plugins\.android\.?application\b/i.test(plugins)) return "application";
   // The KMP Android library plugin (com.android.kotlin.multiplatform.library) can't be a target.
   if (/multiplatform/i.test(plugins)) return "other";
   if (/com\.android\.library|plugins\.android\.?library\b/i.test(plugins)) return "library";
   return "other";
+}
+
+/**
+ * The build file without comments and without plugin declarations that aren't applied: a root
+ * build file usually declares `alias(libs.plugins.android.application) apply false`, which only
+ * puts the plugin on the classpath and doesn't make the root an app.
+ */
+export function appliedPlugins(text: string) {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/.*$/gm, "")
+    .split(/\r?\n/)
+    .filter((line) => !/\bapply\s*\(?\s*false\b/.test(line))
+    .join("\n");
 }
 
 async function readBuildFile(moduleDir: string) {
